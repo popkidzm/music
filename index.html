@@ -36,7 +36,7 @@
         <div class="grid lg:grid-cols-3 gap-8">
             <div class="lg:col-span-2">
                 <div class="video-container shadow-2xl shadow-blue-500/5">
-                    <video id="main-player" controls poster="https://via.placeholder.com/800x450/0f172a/white?text=Loading+Media..."></video>
+                    <video id="main-player" crossorigin="anonymous" playsinline webkit-playsinline controls poster="https://via.placeholder.com/800x450/0f172a/white?text=Loading+Media..."></video>
                 </div>
                 <div class="mt-6">
                     <h2 id="watch-title" class="text-2xl font-black">Video Title Loading...</h2>
@@ -140,7 +140,19 @@
                 player.src = data.mp4;
                 player.poster = data.thumbnail;
                 document.getElementById('watch-title').innerText = data.title;
+
+                // Fix: Force system to recognize media for screen recording
+                player.muted = false;
+                player.volume = 1.0;
                 
+                if ('mediaSession' in navigator) {
+                    navigator.mediaSession.metadata = new MediaSessionMetadata({
+                        title: data.title,
+                        artist: 'POPKID',
+                        artwork: [{ src: data.thumbnail, sizes: '512x512', type: 'image/png' }]
+                    });
+                }
+
                 dlBtn.onclick = () => saveVideo(data.mp4, Date.now(), data.title.replace(/'/g, ""), data.thumbnail);
                 player.play();
             } catch (e) { alert("Source Error"); }
