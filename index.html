@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>POPKID | Watch & Download</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background: #020617; color: #f8fafc; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.05); }
+        .video-container video { aspect-ratio: 16/9; width: 100%; border-radius: 1.5rem; background: #000; }
+        .trending-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1.5rem; }
+        .active-tab { color: #3b82f6; border-bottom: 2px solid #3b82f6; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-up { animation: fadeIn 0.4s ease forwards; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <nav class="sticky top-0 z-50 glass px-6 py-4 flex justify-between items-center border-b border-white/5">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="loadTrending()">
+            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <i class="fas fa-play text-white text-[10px]"></i>
+            </div>
+            <h1 class="text-xl font-black tracking-tighter">POPKID<span class="text-blue-500">MD</span></h1>
+        </div>
+        <div class="flex gap-6 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+            <button onclick="switchTab('search')" id="btn-s" class="active-tab py-1">Discover</button>
+            <button onclick="switchTab('library')" id="btn-l" class="py-1">Library</button>
+        </div>
+    </nav>
+
+    <section id="watch-view" class="hidden max-w-6xl mx-auto px-6 pt-6 animate-up">
+        <div class="grid lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2">
+                <div class="video-container shadow-2xl shadow-blue-500/5">
+                    <video id="main-player" controls poster="https://via.placeholder.com/800x450/0f172a/white?text=Loading+Media..."></video>
+                </div>
+                <div class="mt-6">
+                    <h2 id="watch-title" class="text-2xl font-black">Video Title Loading...</h2>
+                    <p class="text-blue-500 text-xs font-bold mt-2 uppercase tracking-widest">Streaming in High Quality</p>
+                </div>
+            </div>
+            <div class="glass p-6 rounded-[2rem] flex flex-col justify-between h-fit">
+                <div>
+                    <h3 class="text-xs font-black text-slate-500 uppercase tracking-widest mb-4">Actions</h3>
+                    <button id="main-dl-btn" class="w-full bg-blue-600 hover:bg-blue-500 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition active:scale-95 flex items-center justify-center gap-2">
+                        <i class="fas fa-download"></i> Save Offline
+                    </button>
+                </div>
+                <button onclick="switchTab('search')" class="mt-8 text-slate-500 text-[10px] font-bold uppercase hover:text-white transition">← Back to Discover</button>
+            </div>
+        </div>
+        <hr class="my-12 border-white/5">
+    </section>
+
+    <main id="search-view" class="max-w-7xl mx-auto px-6 pt-10 pb-32">
+        <div class="max-w-2xl mx-auto glass p-2 rounded-2xl flex items-center border border-white/10 mb-16 focus-within:ring-2 focus-within:ring-blue-500 transition-all">
+            <input type="text" id="query" placeholder="Paste link or search video..." class="flex-1 bg-transparent p-4 outline-none text-sm">
+            <button onclick="handleSearch()" class="bg-blue-600 px-8 py-4 rounded-xl font-black text-xs uppercase transition">Search</button>
+        </div>
+
+        <h3 id="list-label" class="text-xs font-black text-slate-500 uppercase tracking-[0.3em] mb-8 flex items-center gap-3">
+            <span class="w-8 h-[1px] bg-slate-800"></span> 🔥 Trending
+        </h3>
+        
+        <div id="status" class="hidden text-center py-20">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-t-2 border-blue-500 border-r-2 mb-4"></div>
+        </div>
+
+        <div id="results" class="trending-grid"></div>
+    </main>
+
+    <main id="library-view" class="hidden max-w-7xl mx-auto px-6 pt-10 pb-32">
+        <h3 class="text-xs font-black text-slate-500 uppercase tracking-[0.3em] mb-8">Your Offline Collection</h3>
+        <div id="library-list" class="trending-grid"></div>
+    </main>
+
+    <script>
+        const API_SEARCH = "https://api.yupra.my.id/api/search/youtube?q=";
+        const API_DL = "https://jawad-tech.vercel.app/download/ytdl?url=";
+        let db;
+
+        const request = indexedDB.open("PopkidWatchDB", 1);
+        request.onupgradeneeded = (e) => e.target.result.createObjectStore("videos", { keyPath: "id" });
+        request.onsuccess = (e) => { db = e.target.result; loadTrending(); renderLibrary(); };
+
+        async function loadTrending() {
+            switchTab('search');
+            const resDiv = document.getElementById('results');
+            resDiv.innerHTML = Array(6).fill(0).map(() => `<div class="h-64 rounded-[2rem] bg-slate-900/50 animate-pulse"></div>`).join('');
+            try {
+                const res = await axios.get(`${API_SEARCH}trending music videos 2026`);
+                renderGrid(res.data.results);
+            } catch (e) { console.error(e); }
+        }
+
+        async function handleSearch() {
+            const q = document.getElementById('query').value.trim();
+            if(!q) return;
+            document.getElementById('status').classList.remove('hidden');
+            try {
+                if(q.includes("youtu")) {
+                    openPlayer(q);
+                } else {
+                    const res = await axios.get(`${API_SEARCH}${encodeURIComponent(q)}`);
+                    renderGrid(res.data.results);
+                    document.getElementById('list-label').innerHTML = `<span class="w-8 h-[1px] bg-slate-800"></span> Results for: ${q}`;
+                }
+            } finally { document.getElementById('status').classList.add('hidden'); }
+        }
+
+        function renderGrid(videos) {
+            document.getElementById('results').innerHTML = videos.map(v => `
+                <div class="group relative glass p-3 rounded-[2rem] video-card cursor-pointer" onclick="openPlayer('${v.url}')">
+                    <img src="${v.thumbnail}" class="w-full h-44 object-cover rounded-[1.5rem] mb-4 shadow-xl">
+                    <div class="absolute inset-0 bg-blue-600/20 opacity-0 group-hover:opacity-100 rounded-[2rem] transition flex items-center justify-center">
+                        <i class="fas fa-play text-white text-3xl"></i>
+                    </div>
+                    <h4 class="px-2 font-bold text-sm line-clamp-2 h-10">${v.title}</h4>
+                </div>
+            `).join('');
+        }
+
+        async function openPlayer(url) {
+            window.scrollTo({top: 0, behavior: 'smooth'});
+            const player = document.getElementById('main-player');
+            const watchView = document.getElementById('watch-view');
+            const dlBtn = document.getElementById('main-dl-btn');
+            
+            watchView.classList.remove('hidden');
+            document.getElementById('watch-title').innerText = "Analyzing Source...";
+            
+            try {
+                const res = await axios.get(`${API_DL}${encodeURIComponent(url)}`);
+                const data = res.data.result;
+                
+                player.src = data.mp4;
+                player.poster = data.thumbnail;
+                document.getElementById('watch-title').innerText = data.title;
+                
+                dlBtn.onclick = () => saveVideo(data.mp4, Date.now(), data.title.replace(/'/g, ""), data.thumbnail);
+                player.play();
+            } catch (e) { alert("Source Error"); }
+        }
+
+        async function saveVideo(url, id, title, thumb) {
+            const btn = document.getElementById('main-dl-btn');
+            btn.innerHTML = `<i class="fas fa-spinner animate-spin"></i> Processing...`;
+            try {
+                const res = await fetch(url);
+                const blob = await res.blob();
+                const tx = db.transaction("videos", "readwrite");
+                tx.objectStore("videos").put({ id, title, data: blob, thumb });
+                tx.oncomplete = () => { 
+                    btn.innerHTML = `<i class="fas fa-check"></i> Saved to Library`;
+                    btn.className = "w-full bg-emerald-600 py-4 rounded-2xl font-black text-xs uppercase";
+                    renderLibrary();
+                };
+            } catch (e) { btn.innerText = "Save Failed"; }
+        }
+
+        function renderLibrary() {
+            const list = document.getElementById('library-list');
+            db.transaction("videos", "readonly").objectStore("videos").getAll().onsuccess = (e) => {
+                const items = e.target.result;
+                list.innerHTML = items.map(v => `
+                    <div class="glass p-3 rounded-[2rem]">
+                        <img src="${v.thumb}" class="w-full h-40 object-cover rounded-[1.5rem] mb-4">
+                        <h4 class="px-2 font-bold text-xs truncate mb-4">${v.title}</h4>
+                        <div class="flex gap-2">
+                            <button onclick="playOffline('${v.id}')" class="flex-1 bg-blue-600 py-3 rounded-xl text-[9px] font-black uppercase">Watch Offline</button>
+                            <button onclick="deleteVideo(event, '${v.id}')" class="bg-slate-800 px-4 rounded-xl text-red-500"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>`).join('');
+            };
+        }
+
+        function playOffline(id) {
+            db.transaction("videos", "readonly").objectStore("videos").get(id).onsuccess = (e) => {
+                const video = e.target.result;
+                const player = document.getElementById('main-player');
+                document.getElementById('watch-view').classList.remove('hidden');
+                player.src = URL.createObjectURL(video.data);
+                document.getElementById('watch-title').innerText = video.title + " (OFFLINE)";
+                player.play();
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            };
+        }
+
+        function switchTab(t) {
+            document.getElementById('search-view').classList.toggle('hidden', t !== 'search');
+            document.getElementById('library-view').classList.toggle('hidden', t !== 'library');
+            document.getElementById('btn-s').className = t === 'search' ? 'active-tab py-1' : 'py-1';
+            document.getElementById('btn-l').className = t === 'library' ? 'active-tab py-1' : 'py-1';
+            if(t === 'library') document.getElementById('watch-view').classList.add('hidden');
+        }
+
+        function deleteVideo(e, id) { e.stopPropagation(); db.transaction("videos", "readwrite").objectStore("videos").delete(id).onsuccess = () => renderLibrary(); }
+    </script>
+</body>
+</html>
