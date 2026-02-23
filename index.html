@@ -3,123 +3,133 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gifted Music Player</title>
+    <title>Gifted Music | Offline Player</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
-        body { background: #0f172a; color: white; font-family: 'Inter', sans-serif; }
-        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
-        .active-song { border-left: 4px solid #3b82f6; background: rgba(59, 130, 246, 0.1); }
+        body { background: #020617; color: #f8fafc; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .glass { background: rgba(15, 23, 42, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .player-gradient { background: linear-gradient(to top, #020617, rgba(2, 6, 23, 0.9)); }
+        @keyframes spin-slow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .rotating { animation: spin-slow 10s linear infinite; }
     </style>
 </head>
-<body class="min-h-screen pb-32">
+<body class="min-h-screen pb-40">
 
-    <div class="p-6 text-center">
-        <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-emerald-400">GIFTED MUSIC</h1>
-    </div>
+    <nav class="sticky top-0 z-50 glass p-4 mb-6">
+        <div class="max-w-xl mx-auto flex items-center justify-between">
+            <h1 class="text-xl font-black tracking-tighter text-blue-500">GIFTED<span class="text-white">MUSIC</span></h1>
+            <div class="flex gap-4 text-xs font-bold uppercase tracking-widest">
+                <button onclick="switchTab('search')" id="t-search" class="text-blue-500">Search</button>
+                <button onclick="switchTab('library')" id="t-lib" class="text-slate-400">Library</button>
+            </div>
+        </div>
+    </nav>
 
-    <div class="max-w-xl mx-auto px-4 mb-8">
-        <div class="glass p-2 rounded-2xl flex items-center shadow-lg">
-            <input type="text" id="searchInput" placeholder="Search for songs..." 
-                class="flex-1 bg-transparent p-3 outline-none text-white placeholder:text-slate-500">
-            <button onclick="searchMusic()" class="bg-blue-600 hover:bg-blue-500 px-6 py-3 rounded-xl font-bold transition">
+    <div id="view-search" class="max-w-xl mx-auto px-4">
+        <div class="glass p-2 rounded-2xl flex items-center mb-8 shadow-2xl">
+            <input type="text" id="query" placeholder="Search song name or paste YouTube link..." 
+                class="flex-1 bg-transparent p-3 outline-none text-sm placeholder:text-slate-500">
+            <button onclick="searchMusic()" class="bg-blue-600 hover:bg-blue-700 p-3 rounded-xl transition">
                 <i class="fas fa-search"></i>
             </button>
         </div>
-    </div>
-
-    <div class="max-w-2xl mx-auto px-4">
-        <div class="flex gap-4 mb-4 border-b border-white/10 text-sm font-bold">
-            <button onclick="switchTab('search')" id="tabSearch" class="pb-2 border-b-2 border-blue-500">Global Search</button>
-            <button onclick="switchTab('library')" id="tabLibrary" class="pb-2 border-white/0 text-slate-400">My Offline Library</button>
-        </div>
-
-        <div id="searchView" class="space-y-3">
-            <p class="text-center text-slate-500 py-10">Search for your favorite tracks above...</p>
-        </div>
-
-        <div id="libraryView" class="hidden space-y-3">
-            <p class="text-center text-slate-500 py-10">No offline songs yet.</p>
-        </div>
-    </div>
-
-    <div class="fixed bottom-0 left-0 right-0 glass border-t border-white/10 p-4 z-50">
-        <div class="max-w-2xl mx-auto flex items-center gap-4">
-            <div class="flex-1 min-w-0">
-                <h4 id="playerTitle" class="font-bold text-sm truncate">Not Playing</h4>
-                <p id="playerStatus" class="text-[10px] text-blue-400 uppercase tracking-widest">Select a track</p>
+        <div id="search-results" class="space-y-4">
+            <div class="text-center py-20 text-slate-500">
+                <i class="fas fa-music text-4xl mb-4 opacity-20"></i>
+                <p>Ready to discover music?</p>
             </div>
+        </div>
+    </div>
+
+    <div id="view-library" class="max-w-xl mx-auto px-4 hidden">
+        <h2 class="text-lg font-bold mb-4 flex items-center gap-2">
+            <i class="fas fa-folder-open text-blue-500"></i> My Offline Songs
+        </h2>
+        <div id="library-list" class="space-y-3"></div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 right-0 player-gradient border-t border-white/10 p-4 z-50">
+        <div class="max-w-xl mx-auto">
+            <div class="w-full bg-white/10 h-1 rounded-full mb-4 cursor-pointer" id="progress-container">
+                <div id="progress-bar" class="bg-blue-500 h-full w-0 transition-all"></div>
+            </div>
+            
             <div class="flex items-center gap-4">
-                <audio id="mainAudio" class="hidden"></audio>
-                <button onclick="togglePlay()" id="playBtn" class="w-12 h-12 rounded-full bg-white text-black flex items-center justify-center shadow-xl">
-                    <i class="fas fa-play"></i>
-                </button>
-            </div>
-        </div>
-        <div class="max-w-2xl mx-auto mt-2">
-            <div class="w-full bg-white/10 h-1 rounded-full overflow-hidden">
-                <div id="progressBar" class="bg-blue-500 h-full w-0"></div>
+                <div class="w-12 h-12 rounded-full bg-slate-800 flex-shrink-0 overflow-hidden border border-white/10">
+                    <img id="p-thumb" src="" class="w-full h-full object-cover hidden">
+                </div>
+                <div class="flex-1 min-w-0">
+                    <h4 id="p-title" class="text-sm font-bold truncate">No Track Selected</h4>
+                    <p id="p-artist" class="text-[10px] text-slate-500 uppercase">Gifted Player</p>
+                </div>
+                <div class="flex items-center gap-6">
+                    <audio id="main-audio"></audio>
+                    <button onclick="togglePlay()" class="w-12 h-12 rounded-full bg-white text-black flex items-center justify-center text-xl shadow-lg">
+                        <i id="play-icon" class="fas fa-play"></i>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        // --- DATABASE LOGIC (IndexedDB) ---
+        const API_KEY = 'gifted';
+        const audio = document.getElementById('main-audio');
         let db;
-        const request = indexedDB.open("GiftedMusicDB", 1);
+
+        // --- Database Initialization ---
+        const request = indexedDB.open("MusicData", 1);
         request.onupgradeneeded = (e) => {
             db = e.target.result;
             db.createObjectStore("songs", { keyPath: "id" });
         };
         request.onsuccess = (e) => { db = e.target.result; loadLibrary(); };
 
-        // --- CORE FUNCTIONS ---
-        const audio = document.getElementById('mainAudio');
-        let currentTrack = null;
-
+        // --- Core Functions ---
         async function searchMusic() {
-            const query = document.getElementById('searchInput').value;
+            const query = document.getElementById('query').value;
             if (!query) return;
 
-            const view = document.getElementById('searchView');
-            view.innerHTML = `<div class="text-center py-10 animate-pulse text-blue-400">Searching...</div>`;
+            const results = document.getElementById('search-results');
+            results.innerHTML = `<div class="text-center py-20 animate-pulse text-blue-500 font-bold">FETCHING TRACK...</div>`;
 
             try {
-                // Using the specific API format you requested
-                // Note: Realistically, you'd search first, but here we call your direct download API for demonstration
-                const res = await axios.get(`https://api.giftedtech.co.ke/api/download/youtube?apikey=gifted&url=${encodeURIComponent(query)}`);
-                const track = res.data.result;
-
-                view.innerHTML = `
-                    <div class="glass p-4 rounded-2xl flex items-center gap-4">
-                        <div class="flex-1">
-                            <h3 class="font-bold text-sm line-clamp-1">${track.title}</h3>
-                            <p class="text-xs text-slate-500">${track.quality}</p>
+                // Using your specific API endpoint
+                const res = await axios.get(`https://api.giftedtech.co.ke/api/download/ytmp3?apikey=${API_KEY}&url=${encodeURIComponent(query)}`);
+                
+                if (res.data.success) {
+                    const track = res.data.result;
+                    results.innerHTML = `
+                        <div class="glass p-5 rounded-3xl animate-in fade-in slide-in-from-bottom-5">
+                            <img src="https://img.youtube.com/vi/${track.youtube_id}/maxresdefault.jpg" class="w-full h-44 object-cover rounded-2xl mb-4 shadow-xl">
+                            <h3 class="font-bold mb-1">${track.title}</h3>
+                            <p class="text-xs text-slate-500 mb-6 uppercase tracking-widest">${track.quality} bit-rate</p>
+                            
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="playOnline('${track.download_url}', '${track.title.replace(/'/g, "")}', '${track.youtube_id}')" 
+                                    class="bg-white text-black font-bold py-3 rounded-xl text-xs uppercase flex items-center justify-center gap-2">
+                                    <i class="fas fa-play"></i> Listen
+                                </button>
+                                <button onclick="downloadMusic('${track.download_url}', '${track.youtube_id}', '${track.title.replace(/'/g, "")}')" 
+                                    id="dl-btn" class="bg-blue-600 font-bold py-3 rounded-xl text-xs uppercase flex items-center justify-center gap-2">
+                                    <i class="fas fa-cloud-download-alt"></i> Save
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex gap-2">
-                            <button onclick="streamTrack('${track.download_url}', '${track.title.replace(/'/g, "")}')" 
-                                class="bg-white/10 hover:bg-white/20 p-3 rounded-xl text-xs">Play</button>
-                            <button onclick="downloadTrack('${track.download_url}', '${track.youtube_id}', '${track.title.replace(/'/g, "")}')" 
-                                class="bg-blue-600 hover:bg-blue-700 p-3 rounded-xl text-xs">
-                                <i class="fas fa-download"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
+                    `;
+                }
             } catch (e) {
-                view.innerHTML = `<p class="text-center text-red-400 py-10">Song not found or API error.</p>`;
+                results.innerHTML = `<div class="text-center text-red-500 py-20 font-bold uppercase text-xs">API Error or Link Expired</div>`;
             }
         }
 
-        function streamTrack(url, title) {
-            audio.src = url;
-            audio.play();
-            updatePlayerUI(title, "Streaming Online");
-        }
+        async function downloadMusic(url, id, title) {
+            const btn = document.getElementById('dl-btn');
+            btn.innerHTML = `<i class="fas fa-spinner animate-spin"></i> Downloading...`;
+            btn.disabled = true;
 
-        async function downloadTrack(url, id, title) {
-            alert("Starting download to library...");
             try {
                 const response = await fetch(url);
                 const blob = await response.blob();
@@ -128,38 +138,49 @@
                 transaction.objectStore("songs").put({
                     id: id,
                     title: title,
-                    data: blob,
-                    added: Date.now()
+                    blob: blob,
+                    thumb: `https://img.youtube.com/vi/${id}/default.jpg`
                 });
-                
+
                 transaction.oncomplete = () => {
-                    alert("Saved to Offline Library! ✅");
+                    btn.innerHTML = `<i class="fas fa-check"></i> Stored Offline`;
                     loadLibrary();
                 };
             } catch (e) {
-                alert("Download failed. API links expire fast!");
+                alert("Download Failed! The link might have expired.");
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fas fa-cloud-download-alt"></i> Save`;
             }
         }
 
-        async function loadLibrary() {
-            const view = document.getElementById('libraryView');
+        function playOnline(url, title, id) {
+            audio.src = url;
+            audio.play();
+            updatePlayer(title, `https://img.youtube.com/vi/${id}/default.jpg`, "Streaming Online");
+        }
+
+        function loadLibrary() {
+            const list = document.getElementById('library-list');
             const transaction = db.transaction(["songs"], "readonly");
             const store = transaction.objectStore("songs");
-            const request = store.getAll();
+            const req = store.getAll();
 
-            request.onsuccess = () => {
-                const songs = request.result;
+            req.onsuccess = () => {
+                const songs = req.result;
                 if (songs.length === 0) {
-                    view.innerHTML = `<p class="text-center text-slate-500 py-10">No offline songs yet.</p>`;
+                    list.innerHTML = `<p class="text-center text-slate-600 py-10 text-xs">No songs saved offline.</p>`;
                     return;
                 }
-                view.innerHTML = songs.map(song => `
-                    <div class="glass p-4 rounded-2xl flex items-center gap-4">
-                        <div class="flex-1" onclick="playOffline('${song.id}')">
-                            <h3 class="font-bold text-sm line-clamp-1">${song.title}</h3>
-                            <p class="text-[10px] text-emerald-400 uppercase">Stored Offline</p>
+                list.innerHTML = songs.map(s => `
+                    <div class="glass p-3 rounded-2xl flex items-center gap-3 active:scale-95 transition" onclick="playOffline('${s.id}')">
+                        <img src="${s.thumb}" class="w-10 h-10 rounded-lg object-cover border border-white/5">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="text-sm font-bold truncate">${s.title}</h4>
+                            <p class="text-[9px] text-blue-400 font-bold uppercase tracking-widest">Saved Offline</p>
                         </div>
-                        <button onclick="deleteSong('${song.id}')" class="text-red-500 p-2"><i class="fas fa-trash"></i></button>
+                        <button onclick="deleteSong(event, '${s.id}')" class="text-slate-700 hover:text-red-500 px-2">
+                            <i class="fas fa-trash"></i>
+                        </button>
                     </div>
                 `).join('');
             };
@@ -168,59 +189,50 @@
         function playOffline(id) {
             const transaction = db.transaction(["songs"], "readonly");
             const store = transaction.objectStore("songs");
-            const request = store.get(id);
+            const req = store.get(id);
 
-            request.onsuccess = () => {
-                const song = request.result;
-                const blobUrl = URL.createObjectURL(song.data);
-                audio.src = blobUrl;
+            req.onsuccess = () => {
+                const s = req.result;
+                const url = URL.createObjectURL(s.blob);
+                audio.src = url;
                 audio.play();
-                updatePlayerUI(song.title, "Playing Offline");
+                updatePlayer(s.title, s.thumb, "Offline Playback");
             };
         }
 
-        // --- UI HELPERS ---
-        function updatePlayerUI(title, status) {
-            document.getElementById('playerTitle').innerText = title;
-            document.getElementById('playerStatus').innerText = status;
-            document.getElementById('playBtn').innerHTML = `<i class="fas fa-pause"></i>`;
+        // --- Helper Logic ---
+        function updatePlayer(title, thumb, status) {
+            document.getElementById('p-title').innerText = title;
+            document.getElementById('p-artist').innerText = status;
+            const img = document.getElementById('p-thumb');
+            img.src = thumb;
+            img.classList.remove('hidden');
+            document.getElementById('play-icon').className = "fas fa-pause";
         }
 
         function togglePlay() {
-            if (audio.paused) {
-                audio.play();
-                document.getElementById('playBtn').innerHTML = `<i class="fas fa-pause"></i>`;
-            } else {
-                audio.pause();
-                document.getElementById('playBtn').innerHTML = `<i class="fas fa-play"></i>`;
-            }
+            if (audio.paused) { audio.play(); document.getElementById('play-icon').className = "fas fa-pause"; }
+            else { audio.pause(); document.getElementById('play-icon').className = "fas fa-play"; }
         }
 
-        audio.ontimeupdate = () => {
-            const pct = (audio.currentTime / audio.duration) * 100;
-            document.getElementById('progressBar').style.width = pct + "%";
-        };
-
-        function switchTab(tab) {
-            if (tab === 'search') {
-                document.getElementById('searchView').classList.remove('hidden');
-                document.getElementById('libraryView').classList.add('hidden');
-                document.getElementById('tabSearch').className = "pb-2 border-b-2 border-blue-500";
-                document.getElementById('tabLibrary').className = "pb-2 border-white/0 text-slate-400";
-            } else {
-                document.getElementById('searchView').classList.add('hidden');
-                document.getElementById('libraryView').classList.remove('hidden');
-                document.getElementById('tabLibrary').className = "pb-2 border-b-2 border-blue-500";
-                document.getElementById('tabSearch').className = "pb-2 border-white/0 text-slate-400";
-                loadLibrary();
-            }
-        }
-
-        function deleteSong(id) {
+        function deleteSong(e, id) {
+            e.stopPropagation();
             const transaction = db.transaction(["songs"], "readwrite");
             transaction.objectStore("songs").delete(id);
             transaction.oncomplete = () => loadLibrary();
         }
+
+        function switchTab(tab) {
+            document.getElementById('view-search').style.display = tab === 'search' ? 'block' : 'none';
+            document.getElementById('view-library').style.display = tab === 'library' ? 'block' : 'none';
+            document.getElementById('t-search').className = tab === 'search' ? 'text-blue-500' : 'text-slate-400';
+            document.getElementById('t-lib').className = tab === 'library' ? 'text-blue-500' : 'text-slate-400';
+        }
+
+        audio.ontimeupdate = () => {
+            const pct = (audio.currentTime / audio.duration) * 100;
+            document.getElementById('progress-bar').style.width = pct + "%";
+        };
     </script>
 </body>
 </html>
